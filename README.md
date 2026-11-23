@@ -67,6 +67,34 @@ block, with the retraction date as the reason. It is not an affected claim and
 it never reaches the document; it also does not quietly disappear from a report
 where it stood last week.
 
+## Named by nothing is not the same as clear
+
+A component can be measured against the whole advisory set and named by none of
+it. No finding is made for it, so nothing in the table mentions it and it reads
+as looked at and cleared. It is counted on its own line instead, and `-all`
+lists each one:
+
+```console
+$ vexdesk match -sbom sbom.cyclonedx.json -advisories ./advisories
+...
+2 component(s) were compared and no advisory in the set names them; -all lists them.
+```
+
+```console
+$ vexdesk match -sbom sbom.cyclonedx.json -advisories ./advisories -all
+...
+Named by no advisory (2):
+  rack     2.2.8  pkg:gem/rack@2.2.8
+  sprocket 0.9.0  pkg:golang/github.com/example/sprocket@v0.9.0
+```
+
+The count is printed always and the list only on request, because on a real
+advisory tree it is most of the inventory and would bury the findings. Either
+way it is a statement about the records that were read, not a verdict about the
+component: an advisory tree a day out of date, or narrower than the ecosystems
+you ship, produces exactly this line. The full list travels into `-json` as
+`unmatched` regardless.
+
 ## Exploited is a fact with a date
 
 That a vulnerability has been exploited is not a score to be inferred: it is
@@ -180,7 +208,9 @@ produces a confident wrong answer.
 
 A withdrawn advisory is the mirror image of the same rule: the record cannot
 support a claim, so it is not stated as one, and it cannot be unseen either, so
-it is reported as withdrawn rather than dropped.
+it is reported as withdrawn rather than dropped. A component no advisory names
+is the quietest case of all — it produces no line anywhere unless the tool makes
+one — so it is counted and, on request, listed.
 
 ## What the document says
 

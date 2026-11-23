@@ -31,7 +31,8 @@ Usage:
 
   vexdesk match -sbom <sbom.json> -advisories <dir> [-kev <file>] [-all] [-json]
         Compare the inventory against OSV advisories. Findings a known-exploited
-        catalog lists are reported first, with the date it recorded. Exits 1 when
+        catalog lists are reported first, with the date it recorded. Components
+        no advisory names are counted, and listed with -all. Exits 1 when
         anything needs attention, so it can gate a pipeline.
 
   vexdesk vex -sbom <sbom.json> -advisories <dir> -author <name>
@@ -152,7 +153,7 @@ func cmdMatch(args []string, out io.Writer) error {
 	sbomPath := fs.String("sbom", "", "path to a CycloneDX SBOM")
 	advDir := fs.String("advisories", "", "directory of OSV advisories")
 	kevPath := fs.String("kev", "", "path to a catalog of known-exploited vulnerabilities")
-	all := fs.Bool("all", false, "also show findings ruled out by version")
+	all := fs.Bool("all", false, "also show findings ruled out by version and the components no advisory names")
 	asJSON := fs.Bool("json", false, "print findings as JSON")
 	exitZero := fs.Bool("exit-zero", false, "always exit 0, even when findings need attention")
 	if err := fs.Parse(args); err != nil {
@@ -182,7 +183,7 @@ func cmdMatch(args []string, out io.Writer) error {
 			return err
 		}
 	} else {
-		printFindings(out, res, shown)
+		printFindings(out, res, shown, *all)
 	}
 	if len(res.Attention()) > 0 && !*exitZero {
 		return exitCode(1)
@@ -190,7 +191,7 @@ func cmdMatch(args []string, out io.Writer) error {
 	return nil
 }
 
-func printFindings(out io.Writer, res match.Result, shown []match.Finding) {
+func printFindings(out io.Writer, res match.Result, shown []match.Finding, listUnmatched bool) {
 	fmt.Fprintf(out, "%d component(s) compared against the advisory set\n\n", res.Checked)
 
 	// Retracted records get their own block below. In the table of verdicts a
@@ -237,6 +238,23 @@ func printFindings(out io.Writer, res match.Result, shown []match.Finding) {
 			fmt.Fprintf(tw, "  %s\t%s\t%s\n", f.Advisory, f.Component.Name, f.Reason)
 		}
 		tw.Flush()
+	}
+	// A component no advisory names makes no finding, so the table above says
+	// nothing about it and it reads as cleared. The count is always printed;
+	// the list is behind -all because on a real advisory tree it is most of the
+	// inventory and would bury the findings.
+	if n := len(res.Unmatched); n > 0 {
+		if listUnmatched {
+			fmt.Fprintf(out, "\nNamed by no advisory (%d):\n", n)
+			tw := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
+			for _, c := range res.Unmatched {
+				fmt.Fprintf(tw, "  %s\t%s\t%s\n", c.Name, orDash(c.Version), orDash(c.PURL))
+			}
+			tw.Flush()
+		} else {
+			fmt.Fprintf(out,
+				"\n%d component(s) were compared and no advisory in the set names them; -all lists them.\n", n)
+		}
 	}
 	if len(res.Skipped) > 0 {
 		fmt.Fprintf(out, "\nNot checked (%d):\n", len(res.Skipped))

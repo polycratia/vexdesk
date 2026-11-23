@@ -4,7 +4,9 @@
 // A range type it cannot order, an ecosystem it cannot name, a component with
 // no package URL — each of those becomes a visible "unknown", never a quiet
 // "not affected". Someone has to look at those by hand, and they can only do
-// that if the tool admits they exist.
+// that if the tool admits they exist. The same goes for a component the
+// advisory set never names: nothing is said about it, so nothing is said about
+// it out loud.
 package match
 
 import (
@@ -59,10 +61,17 @@ type Skip struct {
 	Reason    string              `json:"reason"`
 }
 
-// Result is the whole picture: what was compared, and what could not be.
+// Result is the whole picture: what was compared, what could not be, and what
+// the advisory set had nothing to say about.
 type Result struct {
 	Findings []Finding `json:"findings"`
 	Skipped  []Skip    `json:"skipped,omitempty"`
+	// Unmatched holds components that were compared against every advisory and
+	// named by none of them. No finding is made for such a component, so
+	// nothing in a table of verdicts mentions it and it reads as checked and
+	// cleared. What it actually is, is unexamined by the records that were
+	// read — a fact about the advisory tree, not a verdict about the component.
+	Unmatched []inventory.Component `json:"unmatched,omitempty"`
 	// Checked counts components that were compared against the advisory set.
 	Checked int `json:"checked"`
 }
@@ -122,6 +131,7 @@ func Run(inv *inventory.Inventory, advisories []osv.Advisory) Result {
 		}
 
 		res.Checked++
+		named := false
 		for _, a := range advisories {
 			status, reason, stated := fold(version, a, eco, name)
 			if !stated {
@@ -133,6 +143,7 @@ func Run(inv *inventory.Inventory, advisories []osv.Advisory) Result {
 				// carrying them was taken back on this date.
 				status, reason = Withdrawn, "advisory withdrawn on "+a.Withdrawn
 			}
+			named = true
 			res.Findings = append(res.Findings, Finding{
 				Component: c,
 				Advisory:  a.ID,
@@ -141,6 +152,9 @@ func Run(inv *inventory.Inventory, advisories []osv.Advisory) Result {
 				Status:    status,
 				Reason:    reason,
 			})
+		}
+		if !named {
+			res.Unmatched = append(res.Unmatched, c)
 		}
 	}
 	return res
