@@ -147,6 +147,11 @@ what you concluded in a decisions file:
 }
 ```
 
+Every field the file accepts, how far one decision reaches and how to take that
+reach back, how a carried judgement is marked in the document, and each reason
+the file is refused are written out in
+[docs/decisions.md](docs/decisions.md).
+
 ```bash
 vexdesk vex -sbom sbom.cyclonedx.json -advisories ./advisories \
             -decisions decisions.json -author "Example Ltd" -o vex.json
